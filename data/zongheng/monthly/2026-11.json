@@ -1,16 +1,16 @@
 {
   "schemaVersion": 1,
   "source": "zongheng",
-  "period": "2026-12",
+  "period": "2026-11",
   "generatedAt": "2026-12-05T05:35:18.164Z",
-  "mode": "month-end-candidate",
+  "mode": "late-capture",
   "rankings": {
     "clicks": {
       "key": "clicks",
       "label": "Most Read",
       "chineseLabel": "点击榜",
       "sourceUrl": "https://www.zongheng.com/rank?nav=click&rankType=5",
-      "snapshotPolicy": "month-end",
+      "snapshotPolicy": "late-capture",
       "capturedAt": "2026-12-05T05:32:25.308Z",
       "entries": [
         {
@@ -360,7 +360,7 @@
       "label": "Monthly Tickets",
       "chineseLabel": "月票榜",
       "sourceUrl": "https://www.zongheng.com/rank?nav=monthly-ticket&rankType=1",
-      "snapshotPolicy": "month-end",
+      "snapshotPolicy": "late-capture",
       "capturedAt": "2026-12-05T05:32:25.308Z",
       "entries": [
         {
@@ -710,7 +710,7 @@
       "label": "Rewards",
       "chineseLabel": "打赏榜",
       "sourceUrl": "https://www.zongheng.com/rank?nav=claque&rankType=7",
-      "snapshotPolicy": "month-end",
+      "snapshotPolicy": "late-capture",
       "capturedAt": "2026-12-05T05:32:25.308Z",
       "entries": [
         {
@@ -1060,7 +1060,7 @@
       "label": "New Books",
       "chineseLabel": "新书榜",
       "sourceUrl": "https://www.zongheng.com/rank?nav=new-book&rankType=4",
-      "snapshotPolicy": "month-end",
+      "snapshotPolicy": "late-capture",
       "capturedAt": "2026-12-05T05:32:25.308Z",
       "entries": [
         {

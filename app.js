@@ -37,6 +37,7 @@ function captureLabel(capturedAt) {
 
 function policyLabel(policy) {
   if (policy === 'initial-baseline') return 'Initial baseline archive';
+  if (policy === 'late-capture') return 'Late capture used as a substitute';
   return policy === 'official-month' ? 'Official monthly chart' : 'Month-end snapshot';
 }
 
@@ -231,8 +232,11 @@ async function selectPeriod(period) {
     activePeriod = period;
     renderMonths();
     renderSnapshot(snapshot, previousSnapshot, comparisonPeriod);
+    const comparisonLabel = Object.values(previousSnapshot?.rankings ?? {}).some(ranking => ranking.snapshotPolicy === 'late-capture')
+      ? `${monthLabel(comparisonPeriod)} (late capture)`
+      : monthLabel(comparisonPeriod);
     comparisonNote.textContent = previousSnapshot
-      ? `Rank changes vs ${monthLabel(comparisonPeriod)} · ↑ Up · ↓ Down · — Unchanged · NEW New to Top 20`
+      ? `Rank changes vs ${comparisonLabel} · ↑ Up · ↓ Down · — Unchanged · NEW New to Top 20`
       : comparisonMessage;
     setStatus('');
   } catch (error) {
