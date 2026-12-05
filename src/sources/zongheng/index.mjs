@@ -70,6 +70,8 @@ export default Object.freeze({
   dataDir: 'data/zongheng',
   bookUrl: { host: 'zongheng.com' },
   transport: 'browser',
+  attempts: 3,
+  navigationWaitUntil: 'commit',
   readySelector: '.rank-modules-works--main-item',
   parse: parseZongheng,
   parseBookPage: parseZonghengBookPage,

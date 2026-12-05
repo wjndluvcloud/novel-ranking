@@ -1,4 +1,8 @@
+import { setTimeout as wait } from 'node:timers/promises';
+
 const GEMINI_INTERACTIONS_URL = 'https://generativelanguage.googleapis.com/v1beta/interactions';
+const REQUEST_TIMEOUT_MS = 45_000;
+const TRANSLATION_BUDGET_MS = 5 * 60_000;
 export const DEFAULT_GEMINI_MODEL = 'gemini-3-flash-preview';
 
 const TRANSLATION_SCHEMA = {
@@ -22,10 +26,6 @@ const TRANSLATION_SCHEMA = {
   required: ['translations'],
   additionalProperties: false
 };
-
-function wait(milliseconds) {
-  return new Promise(resolve => setTimeout(resolve, milliseconds));
-}
 
 function chunks(items, size) {
   const result = [];
@@ -70,12 +70,15 @@ function promptFor(entries) {
   ].join('\n\n');
 }
 
-async function translateBatch(entries, { apiKey, model, fetchImpl, attempts }) {
+async function translateBatch(entries, { apiKey, model, fetchImpl, attempts, requestTimeoutMs, budgetSignal }) {
   let lastError;
   for (let attempt = 1; attempt <= attempts; attempt += 1) {
     try {
+      budgetSignal.throwIfAborted();
+      const signal = AbortSignal.any([budgetSignal, AbortSignal.timeout(requestTimeoutMs)]);
       const response = await fetchImpl(GEMINI_INTERACTIONS_URL, {
         method: 'POST',
+        signal,
         headers: {
           'Content-Type': 'application/json',
           'x-goog-api-key': apiKey
@@ -95,7 +98,8 @@ async function translateBatch(entries, { apiKey, model, fetchImpl, attempts }) {
       if (!response.ok) {
         const detail = (await response.text()).slice(0, 500);
         const error = new Error(`Gemini returned HTTP ${response.status}${detail ? `: ${detail}` : ''}`);
-        error.retryAfter = Number(response.headers.get('retry-after')) || null;
+        const retryAfter = Number(response.headers.get('retry-after'));
+        error.retryAfter = Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : null;
         error.retryable = response.status === 429 || response.status >= 500;
         throw error;
       }
@@ -108,9 +112,11 @@ async function translateBatch(entries, { apiKey, model, fetchImpl, attempts }) {
       return parsed.translations;
     } catch (error) {
       lastError = error;
-      if (attempt === attempts || error.retryable === false) break;
-      const delay = error.retryAfter ? error.retryAfter * 1_000 : 1_500 * attempt;
-      await wait(delay);
+      if (budgetSignal.aborted || attempt === attempts || error.retryable === false) break;
+      const delay = error.retryAfter
+        ? Math.min(error.retryAfter * 1_000, TRANSLATION_BUDGET_MS)
+        : 1_500 * attempt;
+      await wait(delay, undefined, { signal: budgetSignal });
     }
   }
   throw lastError;
@@ -122,6 +128,7 @@ export async function addVietnameseTranslations(rankings, archivedTranslations =
   const fetchImpl = options.fetchImpl || fetch;
   const batchSize = options.batchSize ?? 8;
   const attempts = options.attempts ?? 3;
+  const requestTimeoutMs = options.requestTimeoutMs ?? REQUEST_TIMEOUT_MS;
   const entriesByBookId = new Map();
 
   for (const ranking of Object.values(rankings)) {
@@ -137,10 +144,12 @@ export async function addVietnameseTranslations(rankings, archivedTranslations =
   if (!apiKey) {
     console.warn('GEMINI_API_KEY is not configured; Vietnamese translations will remain null.');
   } else {
+    const budgetSignal = AbortSignal.timeout(options.budgetMs ?? TRANSLATION_BUDGET_MS);
     console.log(`Reusing ${entriesByBookId.size - entriesToTranslate.length} archived Vietnamese translations; translating ${entriesToTranslate.length} novels with ${model}.`);
     for (const batch of chunks(entriesToTranslate, batchSize)) {
+      if (budgetSignal.aborted) break;
       try {
-        const translatedBatch = await translateBatch(batch, { apiKey, model, fetchImpl, attempts });
+        const translatedBatch = await translateBatch(batch, { apiKey, model, fetchImpl, attempts, requestTimeoutMs, budgetSignal });
         const requestedIds = new Set(batch.map(entry => entry.bookId));
         for (const translation of translatedBatch) {
           if (!requestedIds.has(translation.bookId)) continue;
@@ -155,6 +164,7 @@ export async function addVietnameseTranslations(rankings, archivedTranslations =
         console.warn(`Could not translate Gemini batch (${batch.map(entry => entry.bookId).join(', ')}): ${error.message}`);
       }
     }
+    if (budgetSignal.aborted) console.warn('Gemini translation time budget expired. Keeping translations already available.');
   }
 
   for (const ranking of Object.values(rankings)) {

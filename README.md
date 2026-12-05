@@ -12,7 +12,7 @@ Each novel shows its rank change against the same chart and source in the previo
 
 ## Vietnamese translations
 
-Published monthly runs translate each new novel title and introduction with `gemini-3-flash-preview`. Add an Auth key as the `GEMINI_API_KEY` repository Actions secret. Successful translations are stored as `titleVi` and `introductionVi` in the monthly archive and reused in later months; failed or unavailable translations remain `null` and do not stop publication. Dry runs never call Gemini or consume its quota.
+Published monthly runs translate each new novel title and introduction with `gemini-3-flash-preview`. Add an Auth key as the `GEMINI_API_KEY` repository Actions secret. Gemini requests have a 45-second timeout and each source has a five-minute translation budget. The archive keeps cached and completed translations and leaves unavailable translations as `null`. Dry runs never call Gemini or consume its quota.
 
 ## Data collection per source
 
@@ -60,6 +60,6 @@ Every source is a self-contained plugin, so adding one needs no changes to `app.
 
 Publishable records are stored per source under `data/<source>/` (`manifest.json` + `monthly/YYYY-MM.json`). A single `collect-monthly` GitHub Actions workflow handles every source: it is scheduled at 16:40 Asia/Shanghai on possible month-end days, leaving time for GitHub scheduling delays and all five collectors. The last-calendar-day gate publishes one immutable archive per month; if a collector starts after month end, it fails instead of reporting success without an archive. On manual dispatch you can collect any one source or `all` (dry-run by default). Each run tests the collectors, scrapes the chosen charts, and commits new archives to `main`.
 
-Because the non-Qidian scrapers depend on live DOM structure, run their workflow in dry-run first to confirm each chart still yields a valid Top 20 before publishing.
+Source jobs collect independently. Run the workflow in dry-run mode to confirm each live chart still yields a valid Top 20 before publishing. GitHub Actions keeps browser diagnostics from failed collection steps as artifacts when those files are available.
 
 Private planning notes, diagnostics, design previews, local browsers, dependencies, and test output are ignored by Git.

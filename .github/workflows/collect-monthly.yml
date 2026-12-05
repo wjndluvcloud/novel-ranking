@@ -3,7 +3,7 @@ name: Collect monthly rankings
 on:
   schedule:
     # 16:40 Asia/Shanghai (UTC+8) on days that can be month end.
-    # Leave time for GitHub scheduling delays and all five sequential collectors.
+    # Leave time for GitHub scheduling delays and collection.
     - cron: '40 8 28-31 * *'
   workflow_dispatch:
     inputs:
@@ -55,9 +55,9 @@ jobs:
   collect:
     needs: plan
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     strategy:
       fail-fast: false
-      max-parallel: 1
       matrix:
         source: ${{ fromJSON(needs.plan.outputs.matrix) }}
     env:
@@ -67,10 +67,10 @@ jobs:
       GEMINI_MODEL: gemini-3-flash-preview
 
     steps:
-      - name: Check out main
+      - name: Check out collector
         uses: actions/checkout@v5
         with:
-          ref: main
+          ref: ${{ needs.plan.outputs.dry == 'true' && github.ref || 'main' }}
           fetch-depth: 0
 
       - name: Set up Node.js 24
@@ -89,14 +89,24 @@ jobs:
         run: npm test
 
       - name: Collect rankings
+        id: rankings
         run: |
           MONTH_END=""
           if [ "${{ github.event_name }}" = "schedule" ]; then MONTH_END="--only-month-end"; fi
           if [ "$RUN_DRY" = "true" ]; then
-            node scripts/fetch-source-monthly.mjs "$SOURCE"
+            node scripts/fetch-source-monthly.mjs "$SOURCE" --dry-run
           else
             node scripts/fetch-source-monthly.mjs "$SOURCE" --publish --data-directory "data/$SOURCE" $MONTH_END
           fi
+
+      - name: Upload collector diagnostics
+        if: ${{ failure() && steps.rankings.conclusion == 'failure' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: collector-diagnostics-${{ matrix.source }}
+          path: .tmp/collector-diagnostics/${{ matrix.source }}/
+          include-hidden-files: true
+          if-no-files-found: ignore
 
       - name: Commit a new monthly archive
         if: ${{ needs.plan.outputs.dry != 'true' }}
@@ -109,5 +119,10 @@ jobs:
             exit 0
           fi
           git commit -m "data: add ${SOURCE} monthly archive"
-          git pull --rebase origin main
-          git push origin HEAD:main
+          # Another source may publish between the pull and push.
+          for attempt in 1 2 3 4 5; do
+            git pull --rebase origin main
+            if git push origin HEAD:main; then exit 0; fi
+            sleep "$((attempt * 2))"
+          done
+          exit 1

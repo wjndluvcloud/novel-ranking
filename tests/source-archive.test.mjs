@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { buildManifest, publishSourceSnapshot, SourceArchiveError, validateSnapshot } from '../src/source-archive.mjs';
 import { parseQidianRanking } from '../src/sources/qidian/parser.mjs';
 import { QIDIAN_SOURCES } from '../src/sources/qidian/sources.mjs';
+import { addVietnameseTranslations } from '../src/translation/gemini.mjs';
 
 const testDirectory = path.dirname(fileURLToPath(import.meta.url));
 const fixtureDirectory = path.join(testDirectory, 'fixtures', 'qidian');
@@ -61,6 +62,31 @@ test('rejects snapshots that omit a configured chart', async () => {
     () => validateSnapshot(snapshot, 'qidian', chartKeys),
     error => error instanceof SourceArchiveError && error.code === 'RANKING_KEYS_INVALID'
   );
+});
+
+test('publishes validated rankings when the Gemini budget expires during a retry wait', async () => {
+  const dataDirectory = await mkdtemp(path.join(os.tmpdir(), 'novel-ranking-translation-'));
+  try {
+    const snapshot = await snapshotFor();
+    const entries = snapshot.rankings.monthlyTickets.entries;
+    const archived = new Map([[entries[0].bookId, { titleVi: 'Saved title', authorVi: 'Saved author' }]]);
+    let calls = 0;
+    await addVietnameseTranslations(snapshot.rankings, archived, {
+      apiKey: 'test-key',
+      budgetMs: 30,
+      fetchImpl: async () => {
+        calls += 1;
+        return new Response('quota exceeded', { status: 429, headers: { 'Retry-After': '3600' } });
+      }
+    });
+    const result = await publishSourceSnapshot(snapshot, 'qidian', chartKeys, dataDirectory);
+    const written = JSON.parse(await readFile(result.monthlyPath, 'utf8'));
+    assert.equal(calls, 1);
+    assert.equal(written.rankings.monthlyTickets.entries[0].titleVi, 'Saved title');
+    assert.equal(written.rankings.monthlyTickets.entries[1].titleVi, null);
+  } finally {
+    await rm(dataDirectory, { recursive: true, force: true });
+  }
 });
 
 test('archive pipeline accepts an arbitrary new source with no core changes', async () => {

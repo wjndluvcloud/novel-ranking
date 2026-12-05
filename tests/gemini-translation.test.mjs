@@ -59,3 +59,35 @@ test('keeps null translations when Gemini fails', async () => {
   assert.equal(data.first.entries[0].titleVi, null);
   assert.equal(data.first.entries[0].introductionVi, null);
 });
+
+test('times out stalled Gemini response bodies and continues with the next batch', async () => {
+  const data = rankings();
+  data.first.entries.push({ bookId: 'book-2', title: 'Another novel' });
+  let calls = 0;
+  const fetchImpl = async (_url, { signal }) => {
+    if (++calls === 1) {
+      return {
+        ok: true,
+        json: () => new Promise((_, reject) => {
+          signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+        })
+      };
+    }
+    return new Response(JSON.stringify({
+      steps: [{ type: 'model_output', content: [{ type: 'text', text: JSON.stringify({
+        translations: [{ bookId: 'book-2', titleVi: 'Second title' }]
+      }) }] }]
+    }));
+  };
+  const keepAlive = setTimeout(() => {}, 1_000);
+  try {
+    await addVietnameseTranslations(data, new Map(), {
+      apiKey: 'test-key', fetchImpl, attempts: 1, batchSize: 1, requestTimeoutMs: 20
+    });
+  } finally {
+    clearTimeout(keepAlive);
+  }
+  assert.equal(calls, 2);
+  assert.equal(data.first.entries[0].titleVi, null);
+  assert.equal(data.first.entries[1].titleVi, 'Second title');
+});

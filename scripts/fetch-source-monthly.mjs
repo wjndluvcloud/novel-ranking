@@ -326,7 +326,7 @@ async function collectBrowser(fetcher, capturedAt, options, period, archivedDeta
         try {
           // Analytics and ad requests can keep these sites perpetually non-idle
           // in CI. DOM readiness plus the source's row selector is deterministic.
-          await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 60_000 });
+          await page.goto(url, { waitUntil: fetcher.navigationWaitUntil ?? 'domcontentloaded', timeout: 60_000 });
           if (fetcher.readyCount && fetcher.readySelector) {
             await page.waitForFunction(
               ({ selector, count }) => document.querySelectorAll(selector).length === count,
@@ -351,7 +351,7 @@ async function collectBrowser(fetcher, capturedAt, options, period, archivedDeta
           const htmlPath = path.join(diagnosticDirectory, `${stem}.html`);
           const html = await page.content().catch(() => '');
           await writeFile(htmlPath, html, 'utf8');
-          await page.screenshot({ path: path.join(diagnosticDirectory, `${stem}.png`), fullPage: true }).catch(() => {});
+          await page.screenshot({ path: path.join(diagnosticDirectory, `${stem}.png`), fullPage: true, timeout: 5_000 }).catch(() => {});
           console.error(`Saved failed-page diagnostics to ${htmlPath}`);
           if (attempt === attempts) throw error;
           console.warn(`${chart.label} attempt ${attempt}/${attempts} failed; retrying.`);
