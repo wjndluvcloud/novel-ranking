@@ -2,9 +2,9 @@ name: Collect monthly rankings
 
 on:
   schedule:
-    # 16:40 Asia/Shanghai (UTC+8) on days that can be month end.
-    # Leave time for GitHub scheduling delays and collection.
-    - cron: '40 8 28-31 * *'
+    # 22:40 Asia/Shanghai (UTC+8) on days that can be month end.
+    # GitHub Actions cron uses UTC; leave a buffer for scheduling delays and collection.
+    - cron: '40 14 28-31 * *'
   workflow_dispatch:
     inputs:
       source:
