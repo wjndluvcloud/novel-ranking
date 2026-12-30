@@ -3,6 +3,41 @@
   "source": "jinjiang",
   "periods": [
     {
+      "period": "2026-12",
+      "file": "monthly/2026-12.json",
+      "generatedAt": "2026-12-30T20:58:08.458Z",
+      "rankings": {
+        "totalScore": {
+          "label": "Total Score",
+          "chineseLabel": "总分榜",
+          "snapshotPolicy": "month-end",
+          "capturedAt": "2026-12-30T20:52:31.488Z",
+          "sourceUrl": "https://www.jjwxc.net/topten.php?orderstr=7&t=0"
+        },
+        "monthly": {
+          "label": "Monthly",
+          "chineseLabel": "月度榜",
+          "snapshotPolicy": "month-end",
+          "capturedAt": "2026-12-30T20:52:31.488Z",
+          "sourceUrl": "https://www.jjwxc.net/topten.php?orderstr=4&t=0"
+        },
+        "quarterly": {
+          "label": "Quarterly",
+          "chineseLabel": "季度榜",
+          "snapshotPolicy": "month-end",
+          "capturedAt": "2026-12-30T20:52:31.488Z",
+          "sourceUrl": "https://www.jjwxc.net/topten.php?orderstr=5&t=0"
+        },
+        "wordCount": {
+          "label": "Word Count",
+          "chineseLabel": "字数榜",
+          "snapshotPolicy": "month-end",
+          "capturedAt": "2026-12-30T20:52:31.488Z",
+          "sourceUrl": "https://www.jjwxc.net/topten.php?orderstr=8&t=0"
+        }
+      }
+    },
+    {
       "period": "2026-11",
       "file": "monthly/2026-11.json",
       "generatedAt": "2026-11-29T17:15:37.723Z",
